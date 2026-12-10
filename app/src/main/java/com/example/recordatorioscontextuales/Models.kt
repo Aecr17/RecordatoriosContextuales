@@ -8,6 +8,11 @@ sealed class Categoria(val etiqueta: String) {
     object Trabajo : Categoria(etiqueta = "Trabajo")
     object Salud : Categoria(etiqueta = "Salud")
     object Estudios : Categoria(etiqueta = "Estudios")
+
+    companion object {
+        val opciones: List<Categoria>
+            get() = listOf(Personal, Trabajo, Salud, Estudios)
+    }
 }
 
 // Prioridades Disponibles
@@ -15,6 +20,11 @@ sealed class Prioridad(val etiqueta: String, val nivel: Int) {
     object Baja : Prioridad(etiqueta = "Baja", nivel = 1)
     object Media : Prioridad(etiqueta = "Media", nivel = 2)
     object Alta : Prioridad(etiqueta = "Alta", nivel = 3)
+
+    companion object {
+        val opciones: List<Prioridad>
+            get() = listOf(Baja, Media, Alta)
+    }
 }
 
 // Estados de un recordatorio

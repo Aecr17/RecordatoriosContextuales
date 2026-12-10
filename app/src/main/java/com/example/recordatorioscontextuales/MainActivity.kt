@@ -4,6 +4,7 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -43,7 +45,7 @@ class MainActivity : ComponentActivity() {
                     surface = Color.White
                 )
             ) {
-                PantallaRecordatorios()
+                AppNavigation()
             }
         }
     }
@@ -160,7 +162,11 @@ fun ResumenCard(
 }
 
 @Composable
-fun RecordatorioCard(recordatorio: Recordatorio) {
+fun RecordatorioCard(
+    recordatorio: Recordatorio,
+    onClick: (() -> Unit)? = null,
+    modifier: Modifier = Modifier
+) {
     val estilo = ReminderData.estiloCategoria[recordatorio.categoria]
     val colorCategoria = estilo?.second
         ?: MaterialTheme.colorScheme.primary
@@ -171,9 +177,20 @@ fun RecordatorioCard(recordatorio: Recordatorio) {
         Prioridad.Alta -> Color(0xFFD32F2F)
     }
 
+    val shape = RoundedCornerShape(16.dp)
+
     Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .then(
+                if (onClick != null) {
+                    Modifier.clickable { onClick() }
+                } else {
+                    Modifier
+                }
+            ),
+        shape = shape,
         colors = CardDefaults.cardColors(
             containerColor = Color.White
         ),
