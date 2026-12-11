@@ -1,5 +1,5 @@
 package com.example.recordatorioscontextuales.screens
-import ui.state.ReminderListUiState
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +30,7 @@ import androidx.compose.ui.unit.sp
 import com.example.recordatorioscontextuales.EstadoRecordatorio
 import com.example.recordatorioscontextuales.RecordatorioCard
 import com.example.recordatorioscontextuales.ResumenCard
-
+import com.example.recordatorioscontextuales.ui.state.ReminderListUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,20 +41,27 @@ fun ReminderListScreen(
     onRetry: () -> Unit,
     onSimularVacio: () -> Unit,
     onSimularError: () -> Unit,
-    onRestaurarDatos: () -> Unit
+    onRestaurarDatos: () -> Unit,
+    sincronizando: Boolean = false,
+    mensajeSincronizacion: String? = null,
+    onSettingsClick: () -> Unit = {},
+    onSyncClick: () -> Unit = {}
 ) {
     Scaffold(
         topBar = {
             TopAppBar(
                 title = {
                     Text("Mis recordatorios")
+                },
+                actions = {
+                    TextButton(onClick = onSettingsClick) {
+                        Text("Configuración")
+                    }
                 }
             )
         },
         floatingActionButton = {
-            FloatingActionButton(
-                onClick = onCreateClick
-            ) {
+            FloatingActionButton(onClick = onCreateClick) {
                 Text(
                     text = "+",
                     fontSize = 24.sp
@@ -62,7 +69,6 @@ fun ReminderListScreen(
             }
         }
     ) { innerPadding ->
-
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -75,35 +81,65 @@ fun ReminderListScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
-
+            Spacer(modifier = Modifier.height(8.dp))
 
             Text(
                 text = "Pruebas de estados",
                 style = MaterialTheme.typography.labelMedium
             )
 
-            androidx.compose.foundation.layout.Row(
+            Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                androidx.compose.material3.TextButton(
-                    onClick = onSimularVacio
-                ) {
+                TextButton(onClick = onSimularVacio) {
                     Text("Vacío")
                 }
-                androidx.compose.material3.TextButton(onClick = onSimularError) {
+
+                TextButton(onClick = onSimularError) {
                     Text("Error")
                 }
 
+                TextButton(onClick = onRestaurarDatos) {
+                    Text("Restaurar")
+                }
             }
-            androidx.compose.material3.TextButton(onClick = onRestaurarDatos) {
-                Text("Restaurar")
+
+            Button(
+                onClick = onSyncClick,
+                enabled = !sincronizando,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                if (sincronizando) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.height(18.dp),
+                        strokeWidth = 2.dp
+                    )
+                    Text("  Sincronizando...")
+                } else {
+                    Text("Sincronizar ahora")
+                }
             }
 
+            if (mensajeSincronizacion != null) {
+                Spacer(modifier = Modifier.height(8.dp))
 
+                Text(
+                    text = mensajeSincronizacion,
+                    color = if (
+                        mensajeSincronizacion.contains("completada", ignoreCase = true)
+                    ) {
+                        MaterialTheme.colorScheme.primary
+                    } else if (sincronizando) {
+                        MaterialTheme.colorScheme.onSurface
+                    } else {
+                        MaterialTheme.colorScheme.error
+                    },
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
             Text(
                 text = "Lista de tareas",
@@ -114,7 +150,6 @@ fun ReminderListScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             when (uiState) {
-
                 is ReminderListUiState.Cargando -> {
                     Box(
                         modifier = Modifier
@@ -134,16 +169,11 @@ fun ReminderListScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            text = "No tenés recordatorios todavía.",
-                            style = MaterialTheme.typography.bodyLarge
-                        )
+                        Text("No tenés recordatorios todavía.")
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
-                            onClick = onCreateClick
-                        ) {
+                        Button(onClick = onCreateClick) {
                             Text("Crear recordatorio")
                         }
                     }
@@ -211,9 +241,7 @@ fun ReminderListScreen(
 
                         Spacer(modifier = Modifier.height(12.dp))
 
-                        Button(
-                            onClick = onRetry
-                        ) {
+                        Button(onClick = onRetry) {
                             Text("Reintentar")
                         }
                     }

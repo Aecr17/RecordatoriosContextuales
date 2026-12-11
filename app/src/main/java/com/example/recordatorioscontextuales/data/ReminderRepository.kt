@@ -1,58 +1,136 @@
 package com.example.recordatorioscontextuales.data
 
+import android.content.Context
 import com.example.recordatorioscontextuales.Recordatorio
 import com.example.recordatorioscontextuales.ReminderData
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import com.example.recordatorioscontextuales.data.local.AppDatabase
+import com.example.recordatorioscontextuales.data.local.toDomain
+import com.example.recordatorioscontextuales.data.local.toEntity
+import com.example.recordatorioscontextuales.data.remoto.IReminderRemoteDataSource
+import com.example.recordatorioscontextuales.data.remoto.ReminderApiService
+import com.example.recordatorioscontextuales.data.remoto.RetrofitClient
+import com.example.recordatorioscontextuales.data.remoto.RetrofitReminderRemoteDataSource
+import com.example.recordatorioscontextuales.data.remoto.toDomain
+import com.example.recordatorioscontextuales.data.remoto.toDto
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 object ReminderRepository : IReminderRepository {
 
-    private val _recordatorios = MutableStateFlow(
-        ReminderData.recordatorios.toList()
-    )
-
-    val recordatorios: StateFlow<List<Recordatorio>> =
-        _recordatorios.asStateFlow()
+    private lateinit var database: AppDatabase
 
     private var simularError = false
 
-    override suspend fun obtenerRecordatorios(): List<Recordatorio> {
-        delay(1000)
+    private var servicioRemoto: IReminderRemoteDataSource? = null
 
-        if (simularError) {
-            throw Exception("No se pudieron cargar los recordatorios.")
-        }
+    fun inicializar(context: Context) {
+        database = AppDatabase.getDatabase(context)
 
-        return _recordatorios.value
+        val api = RetrofitClient.retrofit
+            .create(ReminderApiService::class.java)
+
+        servicioRemoto = RetrofitReminderRemoteDataSource(api)
     }
 
-    override suspend fun guardarRecordatorio(recordatorio: Recordatorio) {
-        delay(1000)
+    fun configurarServicioRemoto(
+        servicio: IReminderRemoteDataSource
+    ) {
+        servicioRemoto = servicio
+    }
 
+    private fun dao() = database.recordatorioDao()
+
+    override fun observarRecordatorios(): Flow<List<Recordatorio>> {
+        return dao().obtenerTodos().map { lista ->
+            lista.map { it.toDomain() }
+        }
+    }
+
+    override fun observarPorEstado(
+        estado: String
+    ): Flow<List<Recordatorio>> {
+        return dao().obtenerPorEstado(estado).map { lista ->
+            lista.map { it.toDomain() }
+        }
+    }
+
+    override fun obtenerPorId(id: Int): Flow<Recordatorio?> {
+        return dao().obtenerPorId(id).map { it?.toDomain() }
+    }
+
+    override suspend fun guardarRecordatorio(
+        recordatorio: Recordatorio
+    ) {
         if (simularError) {
             throw Exception("No se pudo guardar el recordatorio.")
         }
 
-        _recordatorios.value =
-            _recordatorios.value + recordatorio
+        dao().insertar(
+            recordatorio.copy(sincronizado = false).toEntity()
+        )
     }
 
-    override fun obtenerProximoId(): Int {
-        return (_recordatorios.value.maxOfOrNull { it.id } ?: 0) + 1
+    override suspend fun actualizarRecordatorio(
+        recordatorio: Recordatorio
+    ) {
+        dao().actualizar(
+            recordatorio.copy(sincronizado = false).toEntity()
+        )
+    }
+
+    override suspend fun eliminarRecordatorio(
+        recordatorio: Recordatorio
+    ) {
+        dao().eliminar(recordatorio.toEntity())
+    }
+
+    override suspend fun obtenerProximoId(): Int {
+        return (dao().obtenerTodos().first().maxOfOrNull { it.id } ?: 0) + 1
     }
 
     override fun activarErrorSimulado(activar: Boolean) {
         simularError = activar
     }
 
-    override fun vaciarRecordatorios() {
-        _recordatorios.value = emptyList()
+    override suspend fun vaciarRecordatorios() {
+        dao().eliminarTodos()
     }
 
-    override fun restaurarRecordatorios() {
-        _recordatorios.value = ReminderData.recordatorios.toList()
+    override suspend fun restaurarRecordatorios() {
         simularError = false
+
+        dao().eliminarTodos()
+
+        val recordatoriosIniciales = ReminderData.recordatorios.map {
+            it.toEntity()
+        }
+
+        dao().insertarTodos(recordatoriosIniciales)
+    }
+
+    override suspend fun sincronizarPendientes(): Boolean {
+        val remoto = servicioRemoto
+            ?: throw Exception("El servicio remoto no está disponible.")
+
+        val pendientes = dao().obtenerPendientes().first()
+
+        if (pendientes.isEmpty()) {
+            return true
+        }
+
+        pendientes.forEach { entidad ->
+            val recordatorio = entidad.toDomain()
+
+            val respuesta = remoto.sincronizar(recordatorio.toDto())
+
+            val recordatorioActualizado = respuesta.toDomain().copy(
+                sincronizado = true
+            )
+
+            dao().insertar(recordatorioActualizado.toEntity())
+        }
+
+        return true
     }
 }

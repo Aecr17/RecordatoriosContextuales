@@ -1,4 +1,4 @@
-package ui.state
+package com.example.recordatorioscontextuales.ui.state
 
 import com.example.recordatorioscontextuales.Recordatorio
 
