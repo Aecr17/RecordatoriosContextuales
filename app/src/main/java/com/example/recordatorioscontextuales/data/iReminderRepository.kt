@@ -27,4 +27,13 @@ interface IReminderRepository {
 
     suspend fun sincronizarPendientes(): Boolean
 
+    suspend fun obtenerRecordatoriosCloud(): List<Recordatorio>
+
+    suspend fun guardarRecordatorioCloud(
+        recordatorio: Recordatorio
+    )
+
+    suspend fun eliminarRecordatorioCloud(id: Int)
+
+
 }
